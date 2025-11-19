@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+body { font-family: sans-serif; padding: 10px; }
+.chat { display:flex; flex-direction:column; gap:8px; max-height:60vh; overflow:auto; border:1px solid #e0e0e0; padding:8px; border-radius:6px; }
+.composer { display:flex; gap:8px; margin-top:10px; }
+textarea#text { flex:1; resize:none; padding:8px; border-radius:6px; border:1px solid #ccc; font-family:inherit; }
+button#send { padding:8px 12px; border-radius:6px; background:#007acc; color:#fff; border:none; cursor:pointer; }
+.message { padding:8px 12px; border-radius:12px; max-width:80%; display:inline-block; }
+.message.user { align-self:flex-end; background:#007acc; color:white; border-bottom-right-radius:4px; }
+.message.bot { align-self:flex-start; background:#f0f0f0; color:#111; border-bottom-left-radius:4px; }
+.loading .dots { display:flex; gap:4px; align-items:center; }
+.dot { width:8px; height:8px; background:#6c6c6c; border-radius:50%; opacity:0.2; animation: blink 1s infinite; }
+.dot:nth-child(1) { animation-delay: 0s; }
+.dot:nth-child(2) { animation-delay: 0.15s; }
+.dot:nth-child(3) { animation-delay: 0.3s; }
+@keyframes blink { 0% { opacity:0.2 } 50% { opacity:1 } 100% { opacity:0.2 } }
+
+/* small responsive tweaks */
+@media (max-width: 420px) {
+  .message { max-width: 100%; }
+}
+</style>
+</head>
+<body>
+<h2>Echo Panel</h2>
+<div id="chat" class="chat" role="log" aria-live="polite"></div>
+
+<div class="composer">
+    <textarea id="text" placeholder="Type a message and press Enter" rows="1"></textarea>
+    <button id="send">Send</button>
+</div>
+
+<script>
+    const vscode = acquireVsCodeApi();
+    const chat = document.getElementById('chat');
+    const input = document.getElementById('text');
+    const sendBtn = document.getElementById('send');
+
+    function scrollToBottom() {
+        chat.scrollTop = chat.scrollHeight;
+    }
+
+    function createMessageEl(text, who, id) {
+        const el = document.createElement('div');
+        el.className = `message ${who}`;
+        if (id) el.dataset.id = id;
+        el.textContent = text;
+        return el;
+    }
+
+    function createLoadingEl(id) {
+        const el = document.createElement('div');
+        el.className = 'message bot loading';
+        if (id) el.dataset.id = id;
+        const dots = document.createElement('div');
+        dots.className = 'dots';
+        for (let i = 0; i < 3; i++) {
+            const d = document.createElement('span');
+            d.className = 'dot';
+            dots.appendChild(d);
+        }
+        el.appendChild(dots);
+        return el;
+    }
+
+    function sendMessage() {
+        const text = input.value.trim();
+        if (!text) return;
+
+        const id = Date.now().toString() + Math.random().toString(36).slice(2,8);
+
+        // Add user message
+        chat.appendChild(createMessageEl(text, 'user'));
+
+        // Add loading placeholder for bot response
+        const loadingEl = createLoadingEl(id);
+        chat.appendChild(loadingEl);
+        scrollToBottom();
+
+        // Post to extension with id for matching response
+        vscode.postMessage({ type: 'echo', text, id });
+
+        input.value = '';
+        input.focus();
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+
+    // Send on Enter (no Shift)
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+        }
+    });
+
+    window.addEventListener('message', event => {
+        const msg = event.data;
+        if (msg.type === 'echoResponse') {
+            // find the loading element by id and replace it
+            const selector = `[data-id="${msg.id}"]`;
+            const placeholder = chat.querySelector(selector);
+            if (placeholder) {
+                const respEl = createMessageEl(msg.text, 'bot');
+                respEl.dataset.id = msg.id;
+                placeholder.replaceWith(respEl);
+            } else {
+                chat.appendChild(createMessageEl(msg.text, 'bot'));
+            }
+            scrollToBottom();
+        }
+    });
+</script>
+</body>
+</html>

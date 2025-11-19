@@ -1,0 +1,29 @@
+{
+  "name": "my-panel-extension",
+  "displayName": "My Panel Extension",
+  "description": "A right-panel VSCode extension that echoes text.",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "onCommand:myPanel.open"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "myPanel.open",
+        "title": "Open My Panel"
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^16.18.126",
+    "@types/vscode": "^1.80.0",
+    "typescript": "^5.0.0"
+  }
+}
